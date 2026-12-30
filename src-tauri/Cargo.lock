@@ -1156,6 +1156,8 @@ dependencies = [
  "libc",
  "log",
  "mime_guess",
+ "objc2-app-kit",
+ "objc2-foundation",
  "rand 0.8.6",
  "reqwest",
  "serde",

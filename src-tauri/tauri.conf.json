@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Excalidraw Desktop",
+  "productName": "Excalidraw GIF",
   "version": "0.1.7",
-  "identifier": "com.svanvliet.excalidrawdesktop",
+  "identifier": "local.zane.excalidrawgif",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Excalidraw Desktop",
+        "title": "Excalidraw GIF",
         "width": 1280,
         "height": 800,
         "minWidth": 800,
@@ -48,16 +48,7 @@
     "macOS": {
       "minimumSystemVersion": "11.0",
       "hardenedRuntime": true
-    },
-    "fileAssociations": [
-      {
-        "ext": ["excalidraw"],
-        "name": "Excalidraw Drawing",
-        "description": "An Excalidraw scene",
-        "role": "Editor",
-        "mimeType": "application/vnd.excalidraw+json"
-      }
-    ]
+    }
   },
   "plugins": {
     "updater": {

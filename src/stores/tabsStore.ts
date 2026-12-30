@@ -75,7 +75,8 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     const tabs = get().tabs;
     const onlyTab = tabs.length === 1 ? tabs[0] : null;
     if (onlyTab && onlyTab.path === null && !onlyTab.dirty) {
-      const replaced: Tab = { ...onlyTab, path, initialData, dirty: false };
+      // The canvas consumes initialData only at mount. Never reuse the empty editor.
+      const replaced: Tab = { id: nextId(), path, initialData, dirty: false };
       set({ tabs: [replaced], activeTabId: replaced.id });
       return replaced.id;
     }

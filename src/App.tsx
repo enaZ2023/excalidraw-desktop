@@ -410,6 +410,18 @@ export function App() {
     async (path: string) => {
       setError(null);
       try {
+        if (/\.gif$/i.test(path)) {
+          const id = useTabsStore.getState().activeTabId;
+          const api = id && apisRef.current.get(id);
+          if (!api) throw Error("Open a canvas before dropping a GIF.");
+          const { insertGif } = await import("./lib/insertGif");
+          await insertGif(
+            api,
+            path,
+            () => useTabsStore.getState().activeTabId === id && apisRef.current.get(id) === api,
+          );
+          return;
+        }
         if (formatFromExtension(path) === "png") {
           const opened = await readFileBytes(path);
           const bytes = base64ToBytes(opened.base64);

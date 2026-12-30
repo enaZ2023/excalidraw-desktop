@@ -130,6 +130,7 @@ pub fn run() {
             open_file,
             save_file,
             read_file_bytes,
+            commands::gif::clipboard_gif,
             write_file_bytes,
             write_scratch,
             read_scratch,

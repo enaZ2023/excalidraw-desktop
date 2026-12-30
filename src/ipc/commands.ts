@@ -359,3 +359,16 @@ export function agentToolResult(result: ToolCallResult): Promise<void> {
   if (!isTauri()) return Promise.reject(unavailable("agent_tool_result"));
   return invoke<void>("agent_tool_result", { result });
 }
+
+// WKWebView may expose a PNG even though the pasteboard has a GIF original.
+export async function originalGif(event: ClipboardEvent): Promise<File | null> {
+  if (!event?.isTrusted || !isTauri() || !navigator.platform.startsWith("Mac")) return null;
+  try {
+    const base64 = await invoke<string | null>("clipboard_gif");
+    if (!base64) return null;
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    return new File([bytes], "pasted.gif", { type: "image/gif" });
+  } catch {
+    return null;
+  }
+}
