@@ -5,7 +5,7 @@ const players = new WeakMap();
 const timers = new WeakMap();
 
 // Decode just the next patch. Keep at most one restore buffer per image.
-function player(img) {
+export function player(img) {
   const url = img.src;
   if (!url.startsWith("data:image/gif;base64,") || url.length > 14_000_000) return null;
   const reader = new GifReader(Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0)));
@@ -24,6 +24,8 @@ function player(img) {
     due = 0;
   return {
     canvas,
+    pixels,
+    count: reader.numFrames(),
     advance(now) {
       if (now < due) return false;
       if (i === reader.numFrames()) {

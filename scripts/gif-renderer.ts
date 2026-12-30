@@ -20,19 +20,19 @@ export function gifRenderer(): Plugin {
         const marker = "const data = await parseClipboard(event, isPlainPaste);";
         if (code.split(marker).length !== 2) throw Error("Check Excalidraw paste integration");
         return (
-          'import {originalGif} from "/src/ipc/commands.ts";\n' +
+          'import {readGif} from "/src/lib/gifPaste.js";\n' +
           code.replace(
             marker,
             `
-          const nativeGif = (!isPlainPaste && file?.type!=="image/gif" && event?.isTrusted) ? originalGif(event) : null;
-          ${marker}
-          if(nativeGif) {
-            const original = await nativeGif;
-            if(original) {
-              if(!this.excalidrawContainerRef.current?.isConnected || this.state.viewModeEnabled) return;
-              file=original;
-            }
+          const pending = !isPlainPaste && event?.clipboardData && file?.type!=="image/gif"
+            ? readGif(event,file) : null;
+          const parsed = pending?.inline ? null : parseClipboard(event, isPlainPaste);
+          const recovered = pending && await pending.result;
+          if (recovered) {
+            if (!this.excalidrawContainerRef.current?.isConnected || this.state.viewModeEnabled) return;
+            file = recovered;
           }
+          const data = parsed ? await parsed : {};
         `,
           )
         );
@@ -42,6 +42,10 @@ export function gifRenderer(): Plugin {
         if (code.split(from).length !== 2) throw Error("Check Excalidraw GIF integration: " + from);
         code = code.replace(from, to);
       }
+      replace(
+        "var MAX_ALLOWED_FILE_BYTES = 4 * 1024 * 1024;",
+        "var MAX_ALLOWED_FILE_BYTES = 10 * 1024 * 1024;",
+      );
       replace(
         "var _renderStaticScene = (",
         "var _renderStaticScene = scene => animateScene(scene,elementWithCanvasCache,paintScene); var paintScene = (",

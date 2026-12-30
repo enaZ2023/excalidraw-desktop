@@ -21,6 +21,21 @@ mod mac {
         }
         gif(&std::fs::read(path).ok()?)
     }
+    fn conversation(url: &str) -> Option<&str> {
+        let id = url.strip_prefix("https://chatgpt.com/c/")?;
+        if id.len() != 36
+            || !id.bytes().enumerate().all(|(i, b)| {
+                if matches!(i, 8 | 13 | 18 | 23) {
+                    b == b'-'
+                } else {
+                    b.is_ascii_hexdigit()
+                }
+            })
+        {
+            return None;
+        }
+        Some(url)
+    }
     fn gemini_blob(html: &str) -> Option<&str> {
         const PREFIX: &str = "blob:https://gemini.google.com/";
         let start = html.find(PREFIX)?;
@@ -37,7 +52,7 @@ mod mac {
         Some(blob)
     }
     // Read the pasteboard on the main thread, release it before any browser work.
-    pub fn read() -> (Option<String>, Option<String>) {
+    pub fn read(preview: bool) -> (Option<String>, Option<String>) {
         let pb = NSPasteboard::generalPasteboard();
         if let Some(data) = pb.dataForType(&NSString::from_str("com.compuserve.gif")) {
             if data.length() <= LIMIT {
@@ -62,7 +77,14 @@ mod mac {
             text("public.html")
                 .as_deref()
                 .and_then(gemini_blob)
-                .map(str::to_owned),
+                .map(str::to_owned)
+                .or_else(|| {
+                    if preview {
+                        text("org.chromium.source-url").filter(|s| conversation(s).is_some())
+                    } else {
+                        None
+                    }
+                }),
         )
     }
 
@@ -86,7 +108,18 @@ mod mac {
         child.stdin.take()?.write_all(script.as_bytes()).ok()?;
         for _ in 0..150 {
             if let Some(status) = child.try_wait().ok()? {
-                return if status.success() { local(&path) } else { None };
+                if !status.success() {
+                    return None;
+                }
+                if conversation(&blob).is_some() {
+                    if path.metadata().ok()?.len() > 14_001_000 {
+                        return None;
+                    }
+                    let images: Vec<String> =
+                        serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
+                    return serde_json::to_string(&images).ok();
+                }
+                return local(&path);
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
@@ -95,7 +128,14 @@ mod mac {
         None
     }
     #[test]
-    fn only_accept_gemini_uuid() {
+    fn restrict_browser_sources() {
+        assert!(
+            conversation("https://chatgpt.com/c/12345678-1111-2222-3333-aabbccddeeff").is_some()
+        );
+        assert!(conversation("https://chatgpt.com/c/../../settings").is_none());
+        assert!(
+            conversation("https://example.org/c/12345678-1111-2222-3333-aabbccddeeff").is_none()
+        );
         assert!(
             gemini_blob("blob:https://gemini.google.com/12345678-1111-2222-3333-aabbccddeeff")
                 .is_some()
@@ -109,7 +149,7 @@ mod mac {
 }
 
 #[tauri::command]
-pub async fn clipboard_gif(window: tauri::WebviewWindow) -> Option<String> {
+pub async fn clipboard_gif(window: tauri::WebviewWindow, preview: bool) -> Option<String> {
     #[cfg(target_os = "macos")]
     {
         if !window.is_focused().unwrap_or(false) {
@@ -118,7 +158,7 @@ pub async fn clipboard_gif(window: tauri::WebviewWindow) -> Option<String> {
         let (tx, rx) = tokio::sync::oneshot::channel();
         window
             .run_on_main_thread(move || {
-                let _ = tx.send(mac::read());
+                let _ = tx.send(mac::read(preview));
             })
             .ok()?;
         let (data, blob) = rx.await.ok()?;
@@ -132,7 +172,7 @@ pub async fn clipboard_gif(window: tauri::WebviewWindow) -> Option<String> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = window;
+        let _ = (window, preview);
         None
     }
 }
